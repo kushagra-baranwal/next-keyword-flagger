@@ -1,8 +1,76 @@
+<div align="center">
+
 # NEXT Keyword Flagger
 
-On-device keyword spotting for microcontrollers. Each time the word "Next" is heard, a flag count goes up by one. Built with Edge Impulse (MFCC + small 1D CNN). In our case we used the **Arduino Nano 33 BLE Sense Rev2**.
+**Say “Next”. The count goes up. All on the microcontroller.**
 
-## Contents
+<img src="docs/rev2.png" alt="Arduino Nano 33 BLE Sense Rev2" width="480">
+
+*Developed with the Arduino Nano 33 BLE Sense Rev2*
+
+![TinyML](https://img.shields.io/badge/TinyML-Edge%20Impulse-6c5ce7)
+![Accuracy](https://img.shields.io/badge/validation%20accuracy-92.7%25-2ecc71)
+![Audio](https://img.shields.io/badge/audio-16%20kHz%20mono-3498db)
+![License](https://img.shields.io/badge/use-non--commercial%20only-e74c3c)
+
+[Results](#results) · [Quick start](#quick-start) · [Your own data](#record-your-own-data) · [Cautions](#lessons-and-cautions) · [License](#license)
+
+</div>
+
+---
+
+## Highlights
+- **Runs on the device:** recognition needs no internet or cloud.
+- **Portable by design:** microphone code sits in one replaceable file.
+- **522 audio clips** included, with a recorder to add your own.
+- **Small classifier:** int8 model, about 45.6 KB flash (Edge Impulse estimate).
+
+## How it works
+```mermaid
+flowchart LR
+    A[Microphone<br>16 kHz] --> B[MFCC<br>features] --> C[1D CNN<br>int8] --> D{NEXT score<br>≥ 0.90?}
+    D -- Yes --> E[Flag count + 1]
+    D -- No --> A
+```
+
+## Results
+
+### Training validation (int8 model)
+| Accuracy | Loss | ROC AUC | Precision | Recall | F1 |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| **92.7%** | 0.15 | 0.92 | 0.93 | 0.93 | 0.93 |
+
+*Precision, recall and F1 are weighted averages.*
+
+| Actual ↓ / Predicted → | NEXT | NOISE | F1 |
+|---|:---:|:---:|:---:|
+| **NEXT** | 88.1% | 11.9% | 0.90 |
+| **NOISE** | 4.3% | 95.7% | 0.94 |
+
+### Testing clips, checked offline
+| Threshold | NEXT detected | NOISE rejected | Overall |
+|:---:|:---:|:---:|:---:|
+| 0.60 | 48/50 `██████████` 96% | 46/48 `██████████` 96% | **95.9%** |
+| 0.90 | 45/50 `█████████░` 90% | 46/48 `██████████` 96% | **92.9%** |
+
+*The exported library was run on a computer, taking the best 1 s window per clip in 100 ms steps. This is not a live microphone test.*
+
+<details>
+<summary><b>Resource estimates and training screenshots</b></summary>
+
+Edge Impulse estimates for an ESP32-C6 target, not Rev2 measurements:
+
+| Stage | Time | RAM | Flash |
+|---|:---:|:---:|:---:|
+| MFCC (full window) | 575 ms | 20 KB | – |
+| Classifier | 12 ms | 12.5 KB | 45.6 KB |
+
+![Impulse design](docs/impulse.png)
+![MFCC settings](docs/mfcc.png)
+![Classifier results](docs/classifier.png)
+</details>
+
+## What’s inside
 | Folder | What it holds |
 |---|---|
 | `examples/next_flagger` | The flagger sketch. Microphone code is isolated in `audio_input.h` |
@@ -24,11 +92,6 @@ Replace `audio_input.h` with your microphone driver, keeping `audioBegin()` and 
 
 ## Record your own data
 Upload `record_audio`, then `pip install pyserial`, set `PORT` in `tools/record_keyword.py` and run it. The script uses `winsound`, so it is written for Windows. Retrain in Edge Impulse with a 1000 ms window.
-
-## Results
-- Training validation (quantized int8): 92.7% accuracy; NEXT recall 88.1%, NOISE recall 95.7%.
-- Offline check of the exported library on the testing clips (best 1 s window per clip, 100 ms steps): at threshold 0.9, 45 of 50 NEXT detected and 2 of 48 NOISE falsely detected. This is not a live microphone test.
-- Edge Impulse estimates (ESP32-C6 target): 12 ms inference, 12.5 KB RAM and 45.6 KB flash for the classifier; MFCC 575 ms and 20 KB RAM per full window. These are not Rev2 measurements.
 
 ## Limitations
 - Short, quickly spoken "Next" may be missed.
@@ -55,6 +118,12 @@ These come from earlier iterations of the project, some on other hardware and mo
 - Volume-peak detection (`extras/peak_detection`) cannot tell words apart. A high-pass filter caught 100% of spoken cues in quiet conditions and 85% with a ceiling fan running.
 
 ## License
-- Code we wrote: MIT (`LICENSE`).
-- Audio dataset: CC BY 4.0 (`dataset/LICENSE`).
-- `libraries/next-watch_inferencing` includes third-party code under its own license files, which still apply.
+**Non-commercial use only.**
+
+| Part | License |
+|---|---|
+| Our code and model | [PolyForm Noncommercial 1.0.0](LICENSE) |
+| Audio dataset | [CC BY-NC 4.0](dataset/LICENSE) |
+| Third-party code in `libraries/` | Its own license files, which may allow commercial use |
+
+The board image and the Arduino name belong to their respective owners and are not covered by these licenses.
